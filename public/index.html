@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>College Football Hi-Lo Bowl Pool</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#14171c;--muted:#5f6670;--line:#e0e3e8;--hi:#1b7a3a;--hi-bg:#e1f4e7;--lo:#b3261e;--lo-bg:#fbe6e4;--accent:#1c4f9c;--accent-bg:#e6eefb;--warn-bg:#fff3d1;--warn:#7a4f00;--shadow:0 1px 3px rgba(0,0,0,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#181c22;--text:#e8eaee;--muted:#9aa3ad;--line:#2b313a;--hi:#5fd38a;--hi-bg:#163a24;--lo:#ff857c;--lo-bg:#3f1d1a;--accent:#8ab8ff;--accent-bg:#1b2b47;--warn-bg:#3a2e10;--warn:#ffd27a;--shadow:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+.muted{color:var(--muted)}.hi{color:var(--hi)}.lo{color:var(--lo)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.danger{color:var(--lo);border-color:var(--lo)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=email],input[type=number],input[type=password],input[type=datetime-local],select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:16px 20px 0}
+.wrap{max-width:1040px;margin:0 auto}
+h1{margin:0 0 4px;font-size:22px}.sub{margin:0 0 12px;color:var(--muted);font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:none;border:none;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);white-space:nowrap}
+nav button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.banner{margin:16px auto 0;padding:10px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:14px;max-width:1000px}
+main{padding:20px;max-width:1040px;margin:0 auto}
+.status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.pill{border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600}
+.pill.hi{background:var(--hi-bg)}.pill.lo{background:var(--lo-bg)}.pill.ok{background:var(--accent-bg);color:var(--accent)}
+.entry-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.form4{display:grid;grid-template-columns:2fr 2fr 1fr 1fr;gap:12px;margin-bottom:14px}
+@media(max-width:700px){.form,.form4{grid-template-columns:1fr 1fr}}
+label.f{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.day{margin:18px 0 6px;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.game{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+@media(max-width:600px){.game{grid-template-columns:1fr}}
+.team{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.team .n{flex:1;min-width:0}.team .n b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.team .n small{color:var(--muted);display:block;font-size:12px}
+.tg{width:38px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700}
+.tg.h.on{background:var(--hi);border-color:var(--hi);color:#fff}.tg.l.on{background:var(--lo);border-color:var(--lo);color:#fff}
+.tg:disabled{cursor:not-allowed;opacity:.45}.tg.on:disabled{opacity:1}
+.sticky{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);margin:16px -16px -16px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.msg{font-size:14px}.err{color:var(--lo)}
+.lb-row{cursor:pointer}.lb-row td:first-child{font-weight:700}.rank1 td:first-child{color:var(--hi)}
+.detail{background:var(--bg);font-size:13px}.detail .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.detail .cols{grid-template-columns:1fr}}
+.detail ul{margin:4px 0 0;padding-left:18px}.pick-pts{color:var(--muted)}
+.g-table td.bowl small{display:block;color:var(--muted);font-size:12px}
+.final{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted)}.live{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--hi)}
+.tbtag{font-size:11px;background:var(--accent-bg);color:var(--accent);border-radius:6px;padding:1px 6px;margin-left:6px}
+#tab-rules li{margin-bottom:8px}
+.adm-grid{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.adm-grid input[type=number]{width:70px;text-align:right}
+.adm-team{display:grid;grid-template-columns:1fr 80px;gap:6px;align-items:center;margin-top:4px}
+.adm-head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}.adm-head>div{flex:1;min-width:200px}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+h3{font-size:15px;margin:20px 0 8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.modal .card{max-width:420px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>College Football Hi-Lo Bowl Pool</h1>
+  <p class="sub">Bowl games Dec 26 – Jan 2 · Pick 12 high, 12 low · High − Low wins · Tiebreaker: Rose Bowl total points</p>
+  <nav id="nav">
+    <button data-tab="picks" class="on">My Picks</button>
+    <button data-tab="board">Leaderboard</button>
+    <button data-tab="games">Games &amp; Scores</button>
+    <button data-tab="teams">Team Points</button>
+    <button data-tab="rules">Rules</button>
+    <button data-tab="admin">Commissioner</button>
+  </nav>
+</div></header>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="tab-picks" class="card"><div id="picksBody"><p class="muted">Loading…</p></div></section>
+  <section id="tab-board" class="card" hidden><div id="boardBody"></div></section>
+  <section id="tab-games" class="card" hidden><div id="gamesBody"></div></section>
+  <section id="tab-teams" class="card" hidden><div id="teamsBody"></div></section>
+  <section id="tab-rules" class="card" hidden>
+    <h2 style="margin-top:0">How the pool works</h2>
+    <ul>
+      <li>Pick the <b class="hi">12 teams</b> you think will score the <b>most</b> points. Their combined points are your <b>High</b> score.</li>
+      <li>Pick the <b class="lo">12 teams</b> you think will score the <b>fewest</b> points. Their combined points are your <b>Low</b> score.</li>
+      <li>Your total is <b>High − Low</b>. The highest total at the end wins.</li>
+      <li>Submit a <b>tiebreaker</b>: your guess for total points scored in the <b>Rose Bowl</b>. Entries without a tiebreaker automatically get <b>6969</b>.</li>
+      <li>Only bowl games from <b>Dec 26 through Jan 4</b> count — the 24 games on the Games tab, including the four CFP quarterfinals.</li>
+      <li>The CFP semifinals and national championship are <b>not</b> included.</li>
+      <li>Picks lock at kickoff of the first game (Sat Dec 26, 12:00 PM ET) unless the commissioner locks earlier. Everyone's picks become visible once the pool is locked.</li>
+      <li>You choose a 4–6 digit PIN when you enter; use it to edit your picks until lock. Multiple entries per person are fine.</li>
+    </ul>
+  </section>
+  <section id="tab-admin" class="card" hidden><div id="adminBody"></div></section>
+</main>
+<div id="modal" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const N = 12, DEFAULT_TB = 6969, TB_GAME = 'rose';
+let S = null;                // server state
+let myEntries = {};          // id -> {token, name}
+let state = { tab: 'picks', draft: null, editId: null, open: {}, adminKey: '' };
+let adminDirty = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+try { myEntries = JSON.parse(localStorage.getItem('hilo.entries') || '{}') || {}; state.adminKey = sessionStorage.getItem('hilo.admin') || ''; } catch {}
+const saveMine = () => { try { localStorage.setItem('hilo.entries', JSON.stringify(myEntries)); } catch {} };
+
+async function api(method, url, body, adminKey) {
+  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(adminKey ? { 'x-admin-key': adminKey } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Request failed (' + r.status + ')'));
+  return j;
+}
+async function refresh() {
+  try { S = await api('GET', '/api/state'); renderAll(); }
+  catch (e) { const b = $('banner'); b.hidden = false; b.textContent = 'Could not reach the server: ' + e.message; }
+}
+
+// ----- derived -----
+const games = () => (S && S.games) || [];
+const teams = () => games().flatMap(g => [{ id: g.a_id, name: g.a_name, game: g, side: 'a', opp: g.b_name }, { id: g.b_id, name: g.b_name, game: g, side: 'b', opp: g.a_name }]);
+const teamById = id => teams().find(t => t.id === id);
+function teamPts(t) { const s = t.game[t.side + '_score']; const has = s !== null && s !== undefined; return { pts: has ? Number(s) : 0, status: t.game.final ? 'final' : (has ? 'live' : 'pending') }; }
+const locked = () => !!(S && S.locked);
+const fmtET = iso => { try { return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET'; } catch { return iso; } };
+
+// ----- tabs -----
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+function showTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  ['picks','board','games','teams','rules','admin'].forEach(t => { $('tab-' + t).hidden = t !== tab; });
+  renderAll();
+}
+function renderAll() {
+  if (!S) return;
+  renderBanner();
+  ({ picks: renderPicks, board: renderBoard, games: renderGames, teams: renderTeams, admin: renderAdmin })[state.tab]?.();
+}
+function renderBanner() {
+  const b = $('banner'); b.hidden = false;
+  if (locked()) { b.textContent = S.settings.locked ? 'Picks are locked by the commissioner. Good luck!' : 'Picks are locked — bowl season is underway. Good luck!'; return; }
+  const ms = Date.parse(S.settings.deadline) - Date.now();
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+  b.textContent = `Picks lock ${fmtET(S.settings.deadline)} — ${d}d ${h}h ${m}m left.`;
+}
+function toast(t, isErr) { const b = $('banner'); b.hidden = false; b.textContent = t; b.style.color = isErr ? 'var(--lo)' : ''; setTimeout(() => { b.style.color = ''; renderBanner(); }, 4000); }
+
+// ----- My Picks -----
+function renderPicks() {
+  const body = $('picksBody');
+  if (state.draft) return renderDraft();
+  const mine = S.entries.filter(e => myEntries[e.id]);
+  let h = `<div class="status"><span class="pill ok">${S.entries.length} ${S.entries.length === 1 ? 'entry' : 'entries'} in the pool</span></div>`;
+  if (mine.length) {
+    h += `<h3 style="margin-top:0">Your entries on this device</h3>`;
+    mine.forEach(e => { h += `<div class="entry-row"><div><b>${esc(e.name)}</b><div class="muted" style="font-size:13px">High ${e.hi} · Low ${e.lo} · <b>Net ${e.net}</b> · TB ${esc(e.tb)}</div></div>
+      <div style="display:flex;gap:8px"><button class="btn" data-open="${e.id}">${locked() ? 'View' : 'Edit'}</button>${locked() ? '' : `<button class="btn danger" data-del="${e.id}">Delete</button>`}</div></div>`; });
+  }
+  if (!locked()) h += `<p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="newEntry">+ New entry</button><button class="btn" id="findEntry">Edit an entry with your PIN</button></p>`;
+  else if (!mine.length) h += `<p class="muted">The pool is locked. See the Leaderboard for everyone's picks.</p>`;
+  body.innerHTML = h;
+  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openMine(+b.dataset.open));
+  body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => deleteMine(+b.dataset.del));
+  const ne = $('newEntry'); if (ne) ne.onclick = () => openDraft(null, null);
+  const fe = $('findEntry'); if (fe) fe.onclick = pinDialog;
+}
+async function openMine(id) {
+  try { const { entry } = await api('POST', `/api/entries/${id}/unlock`, { token: myEntries[id].token }); openDraft(id, entry); }
+  catch (e) { delete myEntries[id]; saveMine(); toast('Could not open that entry: ' + e.message, true); renderPicks(); }
+}
+async function deleteMine(id) {
+  if (!(await confirmDialog('Delete this entry? This cannot be undone.'))) return;
+  try { await api('DELETE', `/api/entries/${id}`, { token: myEntries[id].token }); delete myEntries[id]; saveMine(); await refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+function pinDialog() {
+  const opts = S.entries.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('');
+  dialog(`<h3 style="margin-top:0">Edit an entry</h3><label class="f">Entry</label><select id="pinEntry">${opts}</select><label class="f" style="margin-top:10px">PIN</label><input type="password" id="pinInput" inputmode="numeric" maxlength="6" autocomplete="off"><p class="msg err" id="pinMsg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="pinGo">Open</button></div>`);
+  $('pinGo').onclick = async () => {
+    const id = +$('pinEntry').value, pin = $('pinInput').value;
+    try { const { entry } = await api('POST', `/api/entries/${id}/unlock`, { pin }); myEntries[id] = { token: entry.token, name: entry.name }; saveMine(); closeDialog(); openDraft(id, entry); }
+    catch (e) { $('pinMsg').textContent = e.message; }
+  };
+}
+function openDraft(id, entry) {
+  state.editId = id;
+  state.draft = entry ? { name: entry.name, email: entry.email || '', pin: '', high: [...entry.high], low: [...entry.low], tb: entry.tb === DEFAULT_TB ? '' : entry.tb } : { name: '', email: '', pin: '', high: [], low: [], tb: '' };
+  renderPicks();
+}
+function renderDraft() {
+  const d = state.draft, ro = locked(), editing = state.editId !== null;
+  $('picksBody').innerHTML = `
+    <div class="form4">
+      <div><label class="f" for="fName">Entry name</label><input type="text" id="fName" maxlength="40" placeholder="e.g. John P – Entry 1" ${ro ? 'disabled' : ''}></div>
+      <div><label class="f" for="fEmail">Email (for the commissioner)</label><input type="email" id="fEmail" maxlength="120" ${ro ? 'disabled' : ''}></div>
+      <div><label class="f" for="fPin">${editing ? 'New PIN (optional)' : 'PIN (4–6 digits)'}</label><input type="password" id="fPin" inputmode="numeric" maxlength="6" autocomplete="new-password" ${ro ? 'disabled' : ''}></div>
+      <div><label class="f" for="fTb">Tiebreaker: Rose Bowl total</label><input type="number" id="fTb" min="0" max="9999" placeholder="blank = 6969" ${ro ? 'disabled' : ''}></div>
+    </div>
+    <div class="status" id="counters"></div>
+    <p class="muted" style="margin:0 0 6px;font-size:13px">Tap <b class="hi">H</b> for a high pick (most points) or <b class="lo">L</b> for a low pick (fewest points). Exactly ${N} of each.</p>
+    <div id="grid"></div>
+    <div class="sticky"><span class="msg" id="draftMsg"></span><span style="display:flex;gap:8px"><button class="btn" id="cancelDraft">${ro ? 'Back' : 'Cancel'}</button>${ro ? '' : `<button class="btn primary" id="saveDraft">${editing ? 'Save changes' : 'Submit entry'}</button>`}</span></div>`;
+  $('fName').value = d.name; $('fEmail').value = d.email; $('fTb').value = d.tb;
+  $('fName').oninput = e => d.name = e.target.value; $('fEmail').oninput = e => d.email = e.target.value; $('fPin').oninput = e => d.pin = e.target.value; $('fTb').oninput = e => d.tb = e.target.value;
+  $('cancelDraft').onclick = () => { state.draft = null; state.editId = null; renderPicks(); };
+  const sv = $('saveDraft'); if (sv) sv.onclick = saveDraft;
+  renderGrid();
+}
+function renderGrid() {
+  const d = state.draft, ro = locked(), hc = d.high.length, lc = d.low.length;
+  $('counters').innerHTML = `<span class="pill hi">High: ${hc} / ${N}</span><span class="pill lo">Low: ${lc} / ${N}</span>`;
+  let h = '', day = '';
+  games().forEach(g => {
+    if (g.date_label !== day) { day = g.date_label; h += `<div class="day">${esc(day)}</div>`; }
+    h += `<div class="game">` + ['a','b'].map(side => {
+      const id = g[side + '_id'], isH = d.high.includes(id), isL = d.low.includes(id);
+      return `<div class="team"><div class="n"><b>${esc(g[side + '_name'])}</b><small>${esc(g.bowl)} · ${esc(g.time_label)} ET</small></div>
+        <button class="tg h ${isH ? 'on' : ''}" data-id="${id}" data-k="high" ${ro || (!isH && hc >= N) ? 'disabled' : ''} aria-label="High pick">H</button>
+        <button class="tg l ${isL ? 'on' : ''}" data-id="${id}" data-k="low" ${ro || (!isL && lc >= N) ? 'disabled' : ''} aria-label="Low pick">L</button></div>`;
+    }).join('') + `</div>`;
+  });
+  $('grid').innerHTML = h;
+  $('grid').querySelectorAll('.tg').forEach(b => b.onclick = () => toggle(b.dataset.id, b.dataset.k));
+}
+function toggle(id, k) {
+  const d = state.draft, other = k === 'high' ? 'low' : 'high';
+  if (d[k].includes(id)) d[k] = d[k].filter(x => x !== id);
+  else { if (d[k].length >= N) return; d[k].push(id); d[other] = d[other].filter(x => x !== id); }
+  renderGrid();
+}
+async function saveDraft() {
+  const d = state.draft, msg = $('draftMsg'), editing = state.editId !== null;
+  msg.className = 'msg err';
+  if (!d.name.trim()) return msg.textContent = 'Give your entry a name.';
+  if (!editing && !/^\d{4,6}$/.test(d.pin)) return msg.textContent = 'Choose a 4–6 digit PIN.';
+  if (editing && d.pin && !/^\d{4,6}$/.test(d.pin)) return msg.textContent = 'New PIN must be 4–6 digits.';
+  if (d.high.length !== N || d.low.length !== N) return msg.textContent = `Pick exactly ${N} high and ${N} low (you have ${d.high.length} / ${d.low.length}).`;
+  msg.className = 'msg'; msg.textContent = 'Saving…';
+  try {
+    let entry;
+    if (editing) ({ entry } = await api('PUT', `/api/entries/${state.editId}`, { token: myEntries[state.editId]?.token, name: d.name, email: d.email, high: d.high, low: d.low, tb: d.tb, newPin: d.pin || undefined }));
+    else ({ entry } = await api('POST', '/api/entries', { name: d.name, email: d.email, pin: d.pin, high: d.high, low: d.low, tb: d.tb }));
+    myEntries[entry.id] = { token: entry.token, name: entry.name }; saveMine();
+    state.draft = null; state.editId = null;
+    await refresh(); toast(editing ? 'Entry updated.' : 'Entry submitted. Remember your PIN to edit it later.');
+  } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
+}
+
+// ----- Leaderboard -----
+function renderBoard() {
+  const body = $('boardBody'), rows = [...S.entries], tbA = S.tbActual;
+  if (!rows.length) { body.innerHTML = '<p class="muted">No entries yet.</p>'; return; }
+  rows.sort((x, y) => y.net - x.net || (x.tbDiff ?? 0) - (y.tbDiff ?? 0) || x.name.localeCompare(y.name));
+  const finals = games().filter(g => g.final).length;
+  let h = `<div class="status"><span class="pill ok">${rows.length} entries</span><span class="muted">${finals} of ${games().length} games final${tbA != null ? ` · Rose Bowl total: ${tbA}` : ''}</span>${locked() ? '' : '<span class="muted">Picks are hidden until the pool locks.</span>'}</div>
+    <table><thead><tr><th>#</th><th>Entry</th><th class="num">High</th><th class="num">Low</th><th class="num">Net</th><th class="num">TB</th>${tbA != null ? '<th class="num">TB diff</th>' : ''}</tr></thead><tbody>`;
+  let rank = 0, prev = null;
+  rows.forEach((r, i) => {
+    if (r.net !== prev) { rank = i + 1; prev = r.net; }
+    const canOpen = locked() && r.high;
+    h += `<tr class="lb-row ${rank === 1 ? 'rank1' : ''}" data-id="${r.id}" ${canOpen ? '' : 'style="cursor:default"'}><td>${rank}</td><td>${esc(r.name)}${myEntries[r.id] ? ' <span class="muted">(you)</span>' : ''}</td><td class="num hi">${r.hi}</td><td class="num lo">${r.lo}</td><td class="num"><b>${r.net}</b></td><td class="num">${esc(r.tb)}</td>${tbA != null ? `<td class="num">${r.tbDiff}</td>` : ''}</tr>`;
+    if (canOpen && state.open[r.id]) {
+      const li = ids => ids.map(id => { const t = teamById(id); if (!t) return ''; const p = teamPts(t); return `<li>${esc(t.name)} <span class="pick-pts">${p.status === 'pending' ? '—' : p.pts + (p.status === 'live' ? ' (live)' : '')}</span></li>`; }).join('');
+      h += `<tr class="detail"><td colspan="${tbA != null ? 7 : 6}"><div class="cols"><div><b class="hi">High picks</b><ul>${li(r.high)}</ul></div><div><b class="lo">Low picks</b><ul>${li(r.low)}</ul></div></div></td></tr>`;
+    }
+  });
+  body.innerHTML = h + '</tbody></table>';
+  body.querySelectorAll('.lb-row').forEach(tr => tr.onclick = () => { const r = rows.find(x => x.id === +tr.dataset.id); if (!r || !(locked() && r.high)) return; state.open[r.id] = !state.open[r.id]; renderBoard(); });
+}
+
+// ----- Games -----
+function renderGames() {
+  let h = `<p class="muted" style="margin-top:0;font-size:13px">Scores update automatically during bowl week${S.lastSync ? ' · last check ' + new Date(S.lastSync).toLocaleTimeString() : ''}.</p><table class="g-table"><thead><tr><th>Game</th><th>Matchup</th><th class="num">Score</th><th>Status</th></tr></thead><tbody>`, day = '';
+  games().forEach(g => {
+    const sa = g.a_score ?? '', sb = g.b_score ?? '';
+    const st = g.final ? '<span class="final">Final</span>' : (sa !== '' || sb !== '' ? '<span class="live">In progress</span>' : '<span class="muted">—</span>');
+    if (g.date_label !== day) { day = g.date_label; h += `<tr><td colspan="4" class="day" style="padding-top:14px">${esc(day)}</td></tr>`; }
+    h += `<tr><td class="bowl">${esc(g.bowl)}${g.tb ? '<span class="tbtag">Tiebreaker</span>' : ''}<small>${esc(g.time_label)} ET · ${esc(g.loc)}</small></td><td>${esc(g.a_name)}<br>${esc(g.b_name)}</td><td class="num">${esc(sa)}<br>${esc(sb)}</td><td>${st}</td></tr>`;
+  });
+  $('gamesBody').innerHTML = h + '</tbody></table>';
+}
+
+// ----- Team points -----
+function renderTeams() {
+  const cnt = {}; if (locked()) S.entries.forEach(e => { (e.high || []).forEach(id => { (cnt[id] ||= { h: 0, l: 0 }).h++; }); (e.low || []).forEach(id => { (cnt[id] ||= { h: 0, l: 0 }).l++; }); });
+  const rows = teams().map(t => ({ t, ...teamPts(t), c: cnt[t.id] || { h: 0, l: 0 } }));
+  const played = rows.filter(r => r.status !== 'pending').sort((a, b) => b.pts - a.pts), pend = rows.filter(r => r.status === 'pending');
+  const row = r => `<tr><td>${esc(r.t.name)}<br><small class="muted">${esc(r.t.game.bowl)} vs ${esc(r.t.opp)}</small></td><td class="num"><b>${r.status === 'pending' ? '—' : r.pts}</b>${r.status === 'live' ? ' <span class="live">live</span>' : ''}</td>${locked() ? `<td class="num hi">${r.c.h}</td><td class="num lo">${r.c.l}</td>` : ''}</tr>`;
+  $('teamsBody').innerHTML = `<p class="muted" style="margin-top:0">Points scored by each team${locked() ? ', and how many entries picked it high / low' : ''}.</p>
+    <table><thead><tr><th>Team</th><th class="num">Pts</th>${locked() ? '<th class="num">High picks</th><th class="num">Low picks</th>' : ''}</tr></thead><tbody>${played.map(row).join('')}${pend.length ? `<tr><td colspan="4" class="day">Not yet played</td></tr>` + pend.map(row).join('') : ''}</tbody></table>`;
+}
+
+// ----- Commissioner -----
+let adminEntries = null;
+async function renderAdmin() {
+  const body = $('adminBody');
+  if (!state.adminKey) {
+    body.innerHTML = `<h2 style="margin-top:0">Commissioner sign-in</h2><div style="max-width:320px"><label class="f" for="admPw">Password</label><input type="password" id="admPw" autocomplete="current-password"><p class="msg err" id="admMsg"></p><button class="btn primary" id="admGo">Sign in</button></div>`;
+    $('admGo').onclick = async () => { try { await api('POST', '/api/admin/login', {}, $('admPw').value); state.adminKey = $('admPw').value; try { sessionStorage.setItem('hilo.admin', state.adminKey); } catch {} renderAdmin(); } catch (e) { $('admMsg').textContent = e.message; } };
+    $('admPw').onkeydown = e => { if (e.key === 'Enter') $('admGo').click(); };
+    return;
+  }
+  if (body.contains(document.activeElement) && document.activeElement !== body) { adminDirty = true; return; }
+  adminDirty = false;
+  try { ({ entries: adminEntries } = await api('GET', '/api/admin/entries', null, state.adminKey)); } catch (e) { state.adminKey = ''; try { sessionStorage.removeItem('hilo.admin'); } catch {} return renderAdmin(); }
+  const dl = S.settings.deadline, dd = new Date(dl), p = n => String(n).padStart(2, '0');
+  const local = `${dd.getFullYear()}-${p(dd.getMonth()+1)}-${p(dd.getDate())}T${p(dd.getHours())}:${p(dd.getMinutes())}`;
+  let h = `<h2 style="margin-top:0">Commissioner</h2>
+    <div class="adm-head">
+      <div><label class="f" for="dlInput">Picks deadline (your local time)</label><input type="datetime-local" id="dlInput" value="${local}"></div>
+      <label class="chk"><input type="checkbox" id="lockChk" ${S.settings.locked ? 'checked' : ''}> Lock picks now</label>
+      <span class="muted" style="font-size:13px">Status: <b>${locked() ? 'LOCKED' : 'open'}</b></span>
+      <button class="btn" id="syncNow">Refresh scores from ESPN</button>
+      <button class="btn" id="admOut">Sign out</button>
+    </div>
+    <h3>Scores</h3><p class="muted" style="margin:0 0 6px;font-size:13px">Scores sync automatically every few minutes during bowl week${S.lastSync ? ' (last: ' + new Date(S.lastSync).toLocaleString() + ')' : ''}. Saving a game here marks it <b>manual</b> so the sync won't overwrite it; untick Manual to hand it back. Edit a team name to replace a TBD CFP opponent.</p>`;
+  games().forEach(g => {
+    h += `<div class="adm-grid" data-g="${g.id}"><div><b style="font-size:13px">${esc(g.bowl)}</b> <span class="muted" style="font-size:12px">${esc(g.date_label)}</span>
+        <div class="adm-team"><input type="text" data-f="a_name" value="${esc(g.a_name)}" aria-label="Team 1"><input type="number" min="0" data-f="a_score" value="${esc(g.a_score ?? '')}" placeholder="—"></div>
+        <div class="adm-team"><input type="text" data-f="b_name" value="${esc(g.b_name)}" aria-label="Team 2"><input type="number" min="0" data-f="b_score" value="${esc(g.b_score ?? '')}" placeholder="—"></div></div>
+      <label class="chk"><input type="checkbox" data-f="final" ${g.final ? 'checked' : ''}> Final</label>
+      <label class="chk"><input type="checkbox" data-f="manual" ${g.manual ? 'checked' : ''}> Manual</label>
+      <button class="btn" data-save="${g.id}">Save</button></div>`;
+  });
+  h += `<h3>Entries (${adminEntries.length})</h3>`;
+  if (!adminEntries.length) h += '<p class="muted">None yet.</p>';
+  else h += `<table><thead><tr><th>Entry</th><th>Email</th><th class="num">Net</th><th class="num">TB</th><th></th></tr></thead><tbody>` + adminEntries.map(e => `<tr><td>${esc(e.name)}</td><td class="muted">${esc(e.email)}</td><td class="num">${e.net}</td><td class="num">${esc(e.tb)}</td><td><button class="btn danger" data-rm="${e.id}">Remove</button></td></tr>`).join('') + '</tbody></table>';
+  h += `<p style="margin-top:14px"><button class="btn" id="csvBtn">Copy all entries as CSV</button></p>`;
+  body.innerHTML = h;
+  $('dlInput').onchange = e => { const t = Date.parse(e.target.value); if (!isNaN(t)) adm('PUT', '/api/admin/settings', { deadline: new Date(t).toISOString() }); };
+  $('lockChk').onchange = e => adm('PUT', '/api/admin/settings', { locked: e.target.checked });
+  $('syncNow').onclick = async () => { $('syncNow').textContent = 'Refreshing…'; try { const r = await api('POST', '/api/admin/sync', {}, state.adminKey); toast(`Scores refreshed: ${r.updated} updated, ${r.matched} matched${r.notes && r.notes.length ? ' · ' + r.notes.join('; ') : ''}`); await refresh(); } catch (e) { toast(e.message, true); } };
+  $('admOut').onclick = () => { state.adminKey = ''; try { sessionStorage.removeItem('hilo.admin'); } catch {} renderAdmin(); };
+  body.querySelectorAll('[data-save]').forEach(b => b.onclick = () => saveGame(b.dataset.save));
+  body.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (await confirmDialog('Remove this entry?')) adm('DELETE', `/api/entries/${b.dataset.rm}`, {}); });
+  $('csvBtn').onclick = () => {
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const lines = [['Entry','Email','High','Low','Net','Tiebreaker','High picks','Low picks'].join(',')].concat(adminEntries.map(e => [e.name, e.email, e.hi, e.lo, e.net, e.tb, e.high.map(id => teamById(id)?.name || id).join('; '), e.low.map(id => teamById(id)?.name || id).join('; ')].map(q).join(',')));
+    navigator.clipboard.writeText(lines.join('\n')).then(() => toast('CSV copied to clipboard.'), () => toast('Could not copy.', true));
+  };
+  body.addEventListener('focusout', () => { if (adminDirty) setTimeout(() => { if (!body.contains(document.activeElement)) renderAdmin(); }, 50); }, { once: true });
+}
+async function adm(method, url, bodyObj) { try { await api(method, url, bodyObj, state.adminKey); await refresh(); } catch (e) { toast(e.message, true); } }
+async function saveGame(gid) {
+  const box = document.querySelector(`.adm-grid[data-g="${gid}"]`), v = f => box.querySelector(`[data-f="${f}"]`), btn = box.querySelector('[data-save]');
+  const payload = { a_name: v('a_name').value.trim(), b_name: v('b_name').value.trim(), a_score: v('a_score').value, b_score: v('b_score').value, final: v('final').checked, manual: v('manual').checked };
+  btn.textContent = 'Saving…';
+  try { await api('PUT', `/api/admin/games/${gid}`, payload, state.adminKey); btn.textContent = 'Saved'; setTimeout(() => btn.textContent = 'Save', 1200); await refresh(); }
+  catch (e) { btn.textContent = 'Save'; toast(e.message, true); }
+}
+
+// ----- dialogs -----
+function dialog(html) { const m = $('modal'); m.hidden = false; m.className = 'modal'; m.innerHTML = `<div class="card">${html}</div>`; m.querySelectorAll('[data-close]').forEach(b => b.onclick = closeDialog); m.onclick = e => { if (e.target === m) closeDialog(); }; const f = m.querySelector('input,select'); if (f) f.focus(); }
+function closeDialog() { const m = $('modal'); m.hidden = true; m.innerHTML = ''; }
+function confirmDialog(text) { return new Promise(res => { dialog(`<p style="margin-top:0">${esc(text)}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="cNo">Cancel</button><button class="btn danger" id="cYes">Yes</button></div>`); $('cNo').onclick = () => { closeDialog(); res(false); }; $('cYes').onclick = () => { closeDialog(); res(true); }; }); }
+
+// ----- boot -----
+refresh();
+setInterval(() => { if (!state.draft && !(state.tab === 'admin' && document.activeElement && $('adminBody').contains(document.activeElement))) refresh(); }, 60000);
+})();
+</script>
+</body>
+</html>
