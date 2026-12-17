@@ -11,14 +11,16 @@ const { Pool } = require('pg');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const N = 12, DEFAULT_TB = 6969, DEFAULT_DEADLINE = '2026-12-26T17:00:00Z', TB_GAME = 'rose';
+const N = 12, DEFAULT_TB = 6969, DEFAULT_DEADLINE = '2026-12-24T19:30:00Z', OLD_DEADLINES = ['2026-12-26T17:00:00Z', '2026-12-26T17:00:00.000Z'], TB_GAME = 'rose';
 
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set'); process.exit(1); }
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL.includes('railway.internal') ? false : { rejectUnauthorized: false } });
 
-// ---------- Bowl schedule Dec 26 – Jan 2 (ET). Seeded once; names/scores editable afterwards. ----------
+// ---------- Bowl schedule Dec 24 – Jan 2 (ET). Seeded on boot (new games are added); names/scores editable afterwards. ----------
 const G = (id,bowl,date,time,loc,aId,aName,bId,bName,x={}) => ({ id,bowl,date,time,loc,a_id:aId,a_name:aName,b_id:bId,b_name:bName,cfp:!!x.cfp,tb:!!x.tb,espn_date:x.d });
 const SEED = [
+  G('newmexico','New Mexico Bowl','Thu Dec 24','2:30 PM','Albuquerque, NM','wyoming','Wyoming','tulane','Tulane',{d:'20261224'}),
+  G('hawaii',"Hawai'i Bowl",'Thu Dec 24','7:00 PM','Honolulu, HI','sdsu','San Diego State','unlv','UNLV',{d:'20261224'}),
   G('pinstripe','Pinstripe Bowl','Sat Dec 26','12:00 PM','Bronx, NY','virginia','Virginia','northwestern','Northwestern',{d:'20261226'}),
   G('fenway','Fenway Bowl','Sat Dec 26','2:00 PM','Boston, MA','jmu','James Madison','pitt','Pittsburgh',{d:'20261226'}),
   G('mayo',"Duke's Mayo Bowl",'Sat Dec 26','3:30 PM','Charlotte, NC','illinois','Illinois','unc','North Carolina',{d:'20261226'}),
@@ -62,15 +64,18 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value JSONB NOT NULL );
     INSERT INTO settings (key, value) VALUES ('deadline', to_jsonb('${DEFAULT_DEADLINE}'::text)), ('locked', 'false'::jsonb) ON CONFLICT DO NOTHING;
   `);
-  const { rows } = await pool.query('SELECT count(*)::int AS c FROM games');
-  if (rows[0].c === 0) {
-    for (let i = 0; i < SEED.length; i++) {
-      const g = SEED[i];
-      await pool.query(`INSERT INTO games (id,sort,bowl,date_label,time_label,loc,a_id,a_name,b_id,b_name,cfp,tb,espn_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [g.id, i, g.bowl, g.date, g.time, g.loc, g.a_id, g.a_name, g.b_id, g.b_name, g.cfp, g.tb, g.espn_date]);
-    }
-    console.log('Seeded', SEED.length, 'games');
+  // Seed any game not yet present (first boot seeds all; later boots add new games) and keep the schedule order.
+  let added = 0;
+  for (let i = 0; i < SEED.length; i++) {
+    const g = SEED[i];
+    const r = await pool.query(`INSERT INTO games (id,sort,bowl,date_label,time_label,loc,a_id,a_name,b_id,b_name,cfp,tb,espn_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO UPDATE SET sort=EXCLUDED.sort RETURNING (xmax = 0) AS inserted`,
+      [g.id, i, g.bowl, g.date, g.time, g.loc, g.a_id, g.a_name, g.b_id, g.b_name, g.cfp, g.tb, g.espn_date]);
+    if (r.rows[0] && r.rows[0].inserted) added++;
   }
+  if (added) console.log('Seeded/added games:', added);
+  // If the deadline is still the previous default, move it to the new first kickoff.
+  const { rows: dl } = await pool.query(`SELECT value FROM settings WHERE key='deadline'`);
+  if (dl.length && OLD_DEADLINES.includes(dl[0].value)) await pool.query(`UPDATE settings SET value=to_jsonb($1::text) WHERE key='deadline'`, [DEFAULT_DEADLINE]);
 }
 
 // ---------- Helpers ----------
