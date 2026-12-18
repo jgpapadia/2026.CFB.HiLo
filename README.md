@@ -1,6 +1,6 @@
 # College Football Hi-Lo Bowl Pool
 
-Express + Postgres app for a Hi-Lo bowl pool: entrants pick 12 "high" and 12 "low" teams from the Dec 24 – Jan 2 bowl games (incl. the four CFP quarterfinals), plus a Rose Bowl total-points tiebreaker. High − Low wins. No accounts — entrants choose a PIN to edit their picks until lock. Scores sync from ESPN automatically during bowl week.
+Express + Postgres app for a Hi-Lo bowl pool: entrants pick 12 "high" and 12 "low" teams from the Dec 24 – Jan 2 bowl games (incl. the four CFP quarterfinals), plus a required Rose Bowl total-points tiebreaker (hidden until lock). Entry names are unique. High − Low wins. No accounts — entrants choose a PIN to edit their picks until lock. Scores sync from ESPN automatically during bowl week.
 
 ## Deploy on Railway (≈10 minutes)
 

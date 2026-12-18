@@ -11,7 +11,7 @@ const { Pool } = require('pg');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const N = 12, DEFAULT_TB = 6969, DEFAULT_DEADLINE = '2026-12-24T19:30:00Z', OLD_DEADLINES = ['2026-12-26T17:00:00Z', '2026-12-26T17:00:00.000Z'], TB_GAME = 'rose';
+const N = 12, DEFAULT_DEADLINE = '2026-12-24T19:30:00Z', OLD_DEADLINES = ['2026-12-26T17:00:00Z', '2026-12-26T17:00:00.000Z'], TB_GAME = 'rose';
 
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set'); process.exit(1); }
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL.includes('railway.internal') ? false : { rejectUnauthorized: false } });
@@ -58,7 +58,7 @@ async function migrate() {
     );
     CREATE TABLE IF NOT EXISTS entries (
       id SERIAL PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', pin_hash TEXT NOT NULL, token TEXT NOT NULL,
-      high JSONB NOT NULL, low JSONB NOT NULL, tb INT NOT NULL DEFAULT ${DEFAULT_TB},
+      high JSONB NOT NULL, low JSONB NOT NULL, tb INT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value JSONB NOT NULL );
@@ -112,9 +112,21 @@ function scoreEntry(e, games) {
 }
 const cleanName = s => String(s || '').trim().slice(0, 40);
 const cleanEmail = s => String(s || '').trim().slice(0, 120);
-const cleanTb = v => { if (v === '' || v == null) return DEFAULT_TB; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 9999 ? n : DEFAULT_TB; };
+const cleanTb = v => { if (v === '' || v == null) return null; const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 999 ? n : null; };
 const validPin = p => /^\d{4,6}$/.test(String(p || ''));
 
+// Entry names are unique (case-insensitive). A repeat name from the same email+PIN gets " 2", " 3", ...; otherwise it is rejected.
+async function resolveName(name, email, pin, excludeId) {
+  const base = cleanName(name);
+  const { rows } = await pool.query('SELECT id, name, email, pin_hash FROM entries WHERE id IS DISTINCT FROM $1', [excludeId ?? null]);
+  const taken = n => rows.find(r => r.name.toLowerCase() === n.toLowerCase());
+  const clash = taken(base);
+  if (!clash) return { name: base };
+  const samePerson = pin && clash.email && clash.email.toLowerCase() === cleanEmail(email).toLowerCase() && checkPin(pin, clash.pin_hash);
+  if (!samePerson) return { error: `The entry name "${base}" is already taken. Choose another.` };
+  for (let i = 2; i < 100; i++) { const n = `${base} ${i}`.slice(0, 40); if (!taken(n)) return { name: n }; }
+  return { error: 'Too many entries with that name.' };
+}
 async function loadEntry(req, res) {
   const id = Number(req.params.id);
   const { rows } = await pool.query('SELECT * FROM entries WHERE id=$1', [id]);
@@ -124,7 +136,7 @@ async function loadEntry(req, res) {
   if (isAdmin(req) || (token && safeEq(token, e.token)) || (pin && checkPin(pin, e.pin_hash))) return e;
   res.status(403).json({ error: 'Wrong PIN.' }); return null;
 }
-const pub = (e, revealPicks) => ({ id: e.id, name: e.name, tb: e.tb, updated_at: e.updated_at, ...(revealPicks ? { high: e.high, low: e.low } : {}) });
+const pub = (e, reveal) => ({ id: e.id, name: e.name, updated_at: e.updated_at, ...(reveal ? { high: e.high, low: e.low, tb: e.tb } : {}) });
 const own = e => ({ id: e.id, name: e.name, email: e.email, tb: e.tb, high: e.high, low: e.low, token: e.token });
 
 // ---------- App ----------
@@ -140,7 +152,7 @@ app.get('/api/state', wrap(async (req, res) => {
   const { rows } = await pool.query('SELECT * FROM entries ORDER BY id');
   const tbGame = games.find(g => g.id === TB_GAME);
   const tbActual = tbGame && tbGame.final ? (tbGame.a_score || 0) + (tbGame.b_score || 0) : null;
-  const entries = rows.map(e => ({ ...pub(e, locked), ...scoreEntry(e, games), tbDiff: tbActual == null ? null : Math.abs(e.tb - tbActual) }));
+  const entries = rows.map(e => ({ ...pub(e, locked), ...scoreEntry(e, games), tbDiff: locked && tbActual != null ? Math.abs(e.tb - tbActual) : null }));
   res.set('Cache-Control', 'no-store');
   res.json({ now: new Date().toISOString(), settings, locked, tbActual, games: games.map(g => ({ ...g, espn_id: undefined })), entries, lastSync: lastSync });
 }));
@@ -151,11 +163,13 @@ app.post('/api/entries', wrap(async (req, res) => {
   const { name, email, pin, high, low, tb } = req.body || {};
   if (!cleanName(name)) return res.status(400).json({ error: 'Entry name is required.' });
   if (!validPin(pin)) return res.status(400).json({ error: 'PIN must be 4–6 digits.' });
+  if (cleanTb(tb) === null) return res.status(400).json({ error: 'Enter a tiebreaker: your guess for total points in the Rose Bowl.' });
   const games = await getGames();
   const bad = validatePicks(high, low, games); if (bad) return res.status(400).json({ error: bad });
+  const nm = await resolveName(name, email, pin, null); if (nm.error) return res.status(409).json({ error: nm.error });
   const { rows } = await pool.query('INSERT INTO entries (name,email,pin_hash,token,high,low,tb) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
-    [cleanName(name), cleanEmail(email), hashPin(pin), newToken(), JSON.stringify(high), JSON.stringify(low), cleanTb(tb)]);
-  res.json({ entry: own(rows[0]) });
+    [nm.name, cleanEmail(email), hashPin(pin), newToken(), JSON.stringify(high), JSON.stringify(low), cleanTb(tb)]);
+  res.json({ entry: own(rows[0]), renamed: nm.name !== cleanName(name) });
 }));
 
 app.post('/api/entries/:id/unlock', wrap(async (req, res) => { const e = await loadEntry(req, res); if (e) res.json({ entry: own(e) }); }));
@@ -168,8 +182,11 @@ app.put('/api/entries/:id', wrap(async (req, res) => {
   const games = await getGames();
   const bad = validatePicks(high, low, games); if (bad) return res.status(400).json({ error: bad });
   if (newPin !== undefined && newPin !== '' && !validPin(newPin)) return res.status(400).json({ error: 'PIN must be 4–6 digits.' });
+  if (cleanTb(tb) === null) return res.status(400).json({ error: 'Enter a tiebreaker: your guess for total points in the Rose Bowl.' });
+  const wanted = cleanName(name) || e.name;
+  if (wanted.toLowerCase() !== e.name.toLowerCase()) { const nm = await resolveName(wanted, email, null, e.id); if (nm.error) return res.status(409).json({ error: nm.error }); }
   const { rows } = await pool.query('UPDATE entries SET name=$1,email=$2,high=$3,low=$4,tb=$5,pin_hash=COALESCE($6,pin_hash),updated_at=now() WHERE id=$7 RETURNING *',
-    [cleanName(name) || e.name, cleanEmail(email), JSON.stringify(high), JSON.stringify(low), cleanTb(tb), newPin ? hashPin(newPin) : null, e.id]);
+    [wanted, cleanEmail(email), JSON.stringify(high), JSON.stringify(low), cleanTb(tb), newPin ? hashPin(newPin) : null, e.id]);
   res.json({ entry: own(rows[0]) });
 }));
 

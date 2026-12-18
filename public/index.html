@@ -89,11 +89,11 @@ h3{font-size:15px;margin:20px 0 8px}
       <li>Pick the <b class="hi">12 teams</b> you think will score the <b>most</b> points. Their combined points are your <b>High</b> score.</li>
       <li>Pick the <b class="lo">12 teams</b> you think will score the <b>fewest</b> points. Their combined points are your <b>Low</b> score.</li>
       <li>Your total is <b>High − Low</b>. The highest total at the end wins.</li>
-      <li>Submit a <b>tiebreaker</b>: your guess for total points scored in the <b>Rose Bowl</b>. Entries without a tiebreaker automatically get <b>6969</b>.</li>
+      <li>Every entry must include a <b>tiebreaker</b>: your guess for total points scored in the <b>Rose Bowl</b>. Tiebreakers are hidden until the pool locks.</li>
       <li>Only bowl games from <b>Dec 24 through Jan 4</b> count — the 26 games on the Games tab, including the four CFP quarterfinals.</li>
       <li>The CFP semifinals and national championship are <b>not</b> included.</li>
       <li>Picks lock at kickoff of the first game (Thu Dec 24, 2:30 PM ET) unless the commissioner locks earlier. Everyone's picks become visible once the pool is locked.</li>
-      <li>You choose a 4–6 digit PIN when you enter; use it to edit your picks until lock. Multiple entries per person are fine.</li>
+      <li>You choose a 4–6 digit PIN when you enter; use it to edit your picks until lock. Multiple entries per person are fine — entry names must be unique, so a repeat name from the same email and PIN becomes "Name 2", "Name 3", and so on.</li>
     </ul>
   </section>
   <section id="tab-admin" class="card" hidden><div id="adminBody"></div></section>
@@ -103,7 +103,7 @@ h3{font-size:15px;margin:20px 0 8px}
 <script>
 (() => {
 'use strict';
-const N = 12, DEFAULT_TB = 6969, TB_GAME = 'rose';
+const N = 12, TB_GAME = 'rose';
 let S = null;                // server state
 let myEntries = {};          // id -> {token, name}
 let state = { tab: 'picks', draft: null, editId: null, adminEdit: false, open: {}, adminKey: '' };
@@ -165,7 +165,7 @@ function renderPicks() {
   let h = `<div class="status"><span class="pill ok">${S.entries.length} ${S.entries.length === 1 ? 'entry' : 'entries'} in the pool</span></div>`;
   if (mine.length) {
     h += `<h3 style="margin-top:0">Your entries on this device</h3>`;
-    mine.forEach(e => { h += `<div class="entry-row"><div><b>${esc(e.name)}</b><div class="muted" style="font-size:13px">High ${e.hi} · Low ${e.lo} · <b>Net ${e.net}</b> · TB ${esc(e.tb)}</div></div>
+    mine.forEach(e => { h += `<div class="entry-row"><div><b>${esc(e.name)}</b><div class="muted" style="font-size:13px">High ${e.hi} · Low ${e.lo} · <b>Net ${e.net}</b>${e.tb != null ? ' · TB ' + esc(e.tb) : ''}</div></div>
       <div style="display:flex;gap:8px"><button class="btn" data-open="${e.id}">${locked() ? 'View' : 'Edit'}</button>${locked() ? '' : `<button class="btn danger" data-del="${e.id}">Delete</button>`}</div></div>`; });
   }
   if (!locked()) h += `<p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="newEntry">+ New entry</button><button class="btn" id="findEntry">Edit an entry with your PIN</button></p>`;
@@ -197,7 +197,7 @@ function pinDialog() {
 }
 function openDraft(id, entry, asAdmin) {
   state.editId = id; state.adminEdit = !!asAdmin;
-  state.draft = entry ? { name: entry.name, email: entry.email || '', pin: '', high: [...entry.high], low: [...entry.low], tb: entry.tb === DEFAULT_TB ? '' : entry.tb } : { name: '', email: '', pin: '', high: [], low: [], tb: '' };
+  state.draft = entry ? { name: entry.name, email: entry.email || '', pin: '', high: [...entry.high], low: [...entry.low], tb: entry.tb ?? '' } : { name: '', email: '', pin: '', high: [], low: [], tb: '' };
   renderPicks();
 }
 function renderDraft() {
@@ -207,7 +207,7 @@ function renderDraft() {
       <div><label class="f" for="fName">Entry name</label><input type="text" id="fName" maxlength="40" placeholder="e.g. John P – Entry 1" ${ro ? 'disabled' : ''}></div>
       <div><label class="f" for="fEmail">Email (for the commissioner)</label><input type="email" id="fEmail" maxlength="120" ${ro ? 'disabled' : ''}></div>
       <div><label class="f" for="fPin">${editing ? 'New PIN (optional)' : 'PIN (4–6 digits)'}</label><input type="password" id="fPin" inputmode="numeric" maxlength="6" autocomplete="new-password" ${ro ? 'disabled' : ''}></div>
-      <div><label class="f" for="fTb">Tiebreaker: Rose Bowl total</label><input type="number" id="fTb" min="0" max="9999" placeholder="blank = 6969" ${ro ? 'disabled' : ''}></div>
+      <div><label class="f" for="fTb">Tiebreaker: Rose Bowl total</label><input type="number" id="fTb" min="0" max="999" placeholder="required" required ${ro ? 'disabled' : ''}></div>
     </div>
     <div class="status" id="counters"></div>
     <p class="muted" style="margin:0 0 6px;font-size:13px">Tap <b class="hi">H</b> for a high pick (most points) or <b class="lo">L</b> for a low pick (fewest points). Exactly ${N} of each.</p>
@@ -248,15 +248,16 @@ async function saveDraft() {
   if (!editing && !/^\d{4,6}$/.test(d.pin)) return msg.textContent = 'Choose a 4–6 digit PIN.';
   if (editing && d.pin && !/^\d{4,6}$/.test(d.pin)) return msg.textContent = 'New PIN must be 4–6 digits.';
   if (d.high.length !== N || d.low.length !== N) return msg.textContent = `Pick exactly ${N} high and ${N} low (you have ${d.high.length} / ${d.low.length}).`;
+  if (d.tb === '' || d.tb === null || !(Number(d.tb) >= 0)) return msg.textContent = 'Enter a tiebreaker: your guess for total points in the Rose Bowl.';
   msg.className = 'msg'; msg.textContent = 'Saving…';
   try {
-    let entry;
+    let entry, renamed = false;
     if (state.adminEdit) { await api('PUT', `/api/entries/${state.editId}`, { name: d.name, email: d.email, high: d.high, low: d.low, tb: d.tb, newPin: d.pin || undefined }, state.adminKey); state.draft = null; state.editId = null; state.adminEdit = false; await refresh(); showTab('admin'); toast('Entry updated.'); return; }
     if (editing) ({ entry } = await api('PUT', `/api/entries/${state.editId}`, { token: myEntries[state.editId]?.token, name: d.name, email: d.email, high: d.high, low: d.low, tb: d.tb, newPin: d.pin || undefined }));
-    else ({ entry } = await api('POST', '/api/entries', { name: d.name, email: d.email, pin: d.pin, high: d.high, low: d.low, tb: d.tb }));
+    else ({ entry, renamed } = await api('POST', '/api/entries', { name: d.name, email: d.email, pin: d.pin, high: d.high, low: d.low, tb: d.tb }));
     myEntries[entry.id] = { token: entry.token, name: entry.name }; saveMine();
     state.draft = null; state.editId = null;
-    await refresh(); toast(editing ? 'Entry updated.' : 'Entry submitted. Remember your PIN to edit it later.');
+    await refresh(); toast(editing ? 'Entry updated.' : (renamed ? `Entry submitted as "${entry.name}" (that name was already yours). Remember your PIN.` : 'Entry submitted. Remember your PIN to edit it later.'));
   } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
 }
 
@@ -266,16 +267,16 @@ function renderBoard() {
   if (!rows.length) { body.innerHTML = '<p class="muted">No entries yet.</p>'; return; }
   rows.sort((x, y) => y.net - x.net || (x.tbDiff ?? 0) - (y.tbDiff ?? 0) || x.name.localeCompare(y.name));
   const finals = games().filter(g => g.final).length;
-  let h = `<div class="status"><span class="pill ok">${rows.length} entries</span><span class="muted">${finals} of ${games().length} games final${tbA != null ? ` · Rose Bowl total: ${tbA}` : ''}</span>${locked() ? '' : '<span class="muted">Picks are hidden until the pool locks.</span>'}</div>
-    <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Entry</th><th class="num">Net</th><th class="num hi">High</th><th class="num" title="High picks whose game is not final">Left</th><th class="num" title="Average points per high pick that has played">Avg</th><th class="num lo">Low</th><th class="num" title="Low picks whose game is not final">Left</th><th class="num" title="Average points per low pick that has played">Avg</th><th class="num">TB</th>${tbA != null ? '<th class="num">TB diff</th>' : ''}</tr></thead><tbody>`;
+  let h = `<div class="status"><span class="pill ok">${rows.length} entries</span><span class="muted">${finals} of ${games().length} games final${tbA != null ? ` · Rose Bowl total: ${tbA}` : ''}</span>${locked() ? '' : '<span class="muted">Picks and tiebreakers are hidden until the pool locks.</span>'}</div>
+    <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Entry</th><th class="num">Net</th><th class="num hi">High</th><th class="num" title="High picks whose game is not final">Left</th><th class="num" title="Average points per high pick that has played">Avg</th><th class="num lo">Low</th><th class="num" title="Low picks whose game is not final">Left</th><th class="num" title="Average points per low pick that has played">Avg</th>${locked() ? '<th class="num">TB</th>' : ''}${tbA != null ? '<th class="num">TB diff</th>' : ''}</tr></thead><tbody>`;
   let rank = 0, prev = null;
   rows.forEach((r, i) => {
     if (r.net !== prev) { rank = i + 1; prev = r.net; }
     const canOpen = locked() && r.high;
-    h += `<tr class="lb-row ${rank === 1 ? 'rank1' : ''}" data-id="${r.id}" ${canOpen ? '' : 'style="cursor:default"'}><td>${rank}</td><td>${esc(r.name)}${myEntries[r.id] ? ' <span class="muted">(you)</span>' : ''}</td><td class="num"><b>${r.net}</b></td><td class="num hi">${r.hi}</td><td class="num muted">${r.hiLeft}</td><td class="num muted">${r.hiAvg ?? '—'}</td><td class="num lo">${r.lo}</td><td class="num muted">${r.loLeft}</td><td class="num muted">${r.loAvg ?? '—'}</td><td class="num">${esc(r.tb)}</td>${tbA != null ? `<td class="num">${r.tbDiff}</td>` : ''}</tr>`;
+    h += `<tr class="lb-row ${rank === 1 ? 'rank1' : ''}" data-id="${r.id}" ${canOpen ? '' : 'style="cursor:default"'}><td>${rank}</td><td>${esc(r.name)}${myEntries[r.id] ? ' <span class="muted">(you)</span>' : ''}</td><td class="num"><b>${r.net}</b></td><td class="num hi">${r.hi}</td><td class="num muted">${r.hiLeft}</td><td class="num muted">${r.hiAvg ?? '—'}</td><td class="num lo">${r.lo}</td><td class="num muted">${r.loLeft}</td><td class="num muted">${r.loAvg ?? '—'}</td>${locked() ? `<td class="num">${esc(r.tb)}</td>` : ''}${tbA != null ? `<td class="num">${r.tbDiff}</td>` : ''}</tr>`;
     if (canOpen && state.open[r.id]) {
       const li = ids => ids.map(id => { const t = teamById(id); if (!t) return ''; const p = teamPts(t); return `<li>${esc(t.name)} <span class="pick-pts">${p.status === 'pending' ? '—' : p.pts + (p.status === 'live' ? ' (live)' : '')}</span></li>`; }).join('');
-      h += `<tr class="detail"><td colspan="${tbA != null ? 11 : 10}"><div class="cols"><div><b class="hi">High picks</b><ul>${li(r.high)}</ul></div><div><b class="lo">Low picks</b><ul>${li(r.low)}</ul></div></div></td></tr>`;
+      h += `<tr class="detail"><td colspan="${(locked() ? 10 : 9) + (tbA != null ? 1 : 0)}"><div class="cols"><div><b class="hi">High picks</b><ul>${li(r.high)}</ul></div><div><b class="lo">Low picks</b><ul>${li(r.low)}</ul></div></div></td></tr>`;
     }
   });
   body.innerHTML = h + '</tbody></table></div><p class="muted" style="font-size:12px;margin:10px 0 0">Left = picks whose game isn\'t final yet. Avg = points per pick among games that have started.</p>';
