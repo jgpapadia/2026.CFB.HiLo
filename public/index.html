@@ -14,7 +14,7 @@ button,input,select{font:inherit;color:inherit}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.danger{color:var(--lo);border-color:var(--lo)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-input[type=text],input[type=email],input[type=number],input[type=password],input[type=datetime-local],select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%}
+input[type=text],input[type=email],input[type=number],input[type=password],input[type=datetime-local],select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%}
 table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 header{background:var(--card);border-bottom:1px solid var(--line);padding:16px 20px 0}
@@ -23,6 +23,7 @@ h1{margin:0 0 4px;font-size:22px}.sub{margin:0 0 12px;color:var(--muted);font-si
 nav{display:flex;gap:4px;overflow-x:auto}
 nav button{background:none;border:none;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);white-space:nowrap}
 nav button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.banner.announce{background:var(--accent-bg);color:var(--accent);margin-top:8px;white-space:pre-wrap}
 .banner{margin:16px auto 0;padding:10px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:14px;max-width:1000px}
 main{padding:20px;max-width:1040px;margin:0 auto}
 .status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
@@ -76,6 +77,7 @@ h3{font-size:15px;margin:20px 0 8px}
   </nav>
 </div></header>
 <div id="banner" class="banner" hidden></div>
+<div id="announce" class="banner announce" hidden></div>
 <main>
   <section id="tab-picks" class="card"><div id="picksBody"><p class="muted">Loading…</p></div></section>
   <section id="tab-board" class="card" hidden><div id="boardBody"></div></section>
@@ -104,7 +106,7 @@ h3{font-size:15px;margin:20px 0 8px}
 const N = 12, DEFAULT_TB = 6969, TB_GAME = 'rose';
 let S = null;                // server state
 let myEntries = {};          // id -> {token, name}
-let state = { tab: 'picks', draft: null, editId: null, open: {}, adminKey: '' };
+let state = { tab: 'picks', draft: null, editId: null, adminEdit: false, open: {}, adminKey: '' };
 let adminDirty = false;
 
 const $ = id => document.getElementById(id);
@@ -145,6 +147,7 @@ function renderAll() {
   ({ picks: renderPicks, board: renderBoard, games: renderGames, teams: renderTeams, admin: renderAdmin })[state.tab]?.();
 }
 function renderBanner() {
+  const a = $('announce'); const txt = (S.settings.announcement || '').trim(); a.hidden = !txt; a.textContent = txt;
   const b = $('banner'); b.hidden = false;
   if (locked()) { b.textContent = S.settings.locked ? 'Picks are locked by the commissioner. Good luck!' : 'Picks are locked — bowl season is underway. Good luck!'; return; }
   const ms = Date.parse(S.settings.deadline) - Date.now();
@@ -191,14 +194,14 @@ function pinDialog() {
     catch (e) { $('pinMsg').textContent = e.message; }
   };
 }
-function openDraft(id, entry) {
-  state.editId = id;
+function openDraft(id, entry, asAdmin) {
+  state.editId = id; state.adminEdit = !!asAdmin;
   state.draft = entry ? { name: entry.name, email: entry.email || '', pin: '', high: [...entry.high], low: [...entry.low], tb: entry.tb === DEFAULT_TB ? '' : entry.tb } : { name: '', email: '', pin: '', high: [], low: [], tb: '' };
   renderPicks();
 }
 function renderDraft() {
-  const d = state.draft, ro = locked(), editing = state.editId !== null;
-  $('picksBody').innerHTML = `
+  const d = state.draft, ro = locked() && !state.adminEdit, editing = state.editId !== null;
+  $('picksBody').innerHTML = `${state.adminEdit ? '<div class="status"><span class="pill ok">Commissioner edit: ' + esc(d.name) + '</span></div>' : ''}
     <div class="form4">
       <div><label class="f" for="fName">Entry name</label><input type="text" id="fName" maxlength="40" placeholder="e.g. John P – Entry 1" ${ro ? 'disabled' : ''}></div>
       <div><label class="f" for="fEmail">Email (for the commissioner)</label><input type="email" id="fEmail" maxlength="120" ${ro ? 'disabled' : ''}></div>
@@ -211,12 +214,12 @@ function renderDraft() {
     <div class="sticky"><span class="msg" id="draftMsg"></span><span style="display:flex;gap:8px"><button class="btn" id="cancelDraft">${ro ? 'Back' : 'Cancel'}</button>${ro ? '' : `<button class="btn primary" id="saveDraft">${editing ? 'Save changes' : 'Submit entry'}</button>`}</span></div>`;
   $('fName').value = d.name; $('fEmail').value = d.email; $('fTb').value = d.tb;
   $('fName').oninput = e => d.name = e.target.value; $('fEmail').oninput = e => d.email = e.target.value; $('fPin').oninput = e => d.pin = e.target.value; $('fTb').oninput = e => d.tb = e.target.value;
-  $('cancelDraft').onclick = () => { state.draft = null; state.editId = null; renderPicks(); };
+  $('cancelDraft').onclick = () => { const back = state.adminEdit; state.draft = null; state.editId = null; state.adminEdit = false; back ? showTab('admin') : renderPicks(); };
   const sv = $('saveDraft'); if (sv) sv.onclick = saveDraft;
   renderGrid();
 }
 function renderGrid() {
-  const d = state.draft, ro = locked(), hc = d.high.length, lc = d.low.length;
+  const d = state.draft, ro = locked() && !state.adminEdit, hc = d.high.length, lc = d.low.length;
   $('counters').innerHTML = `<span class="pill hi">High: ${hc} / ${N}</span><span class="pill lo">Low: ${lc} / ${N}</span>`;
   let h = '', day = '';
   games().forEach(g => {
@@ -247,6 +250,7 @@ async function saveDraft() {
   msg.className = 'msg'; msg.textContent = 'Saving…';
   try {
     let entry;
+    if (state.adminEdit) { await api('PUT', `/api/entries/${state.editId}`, { name: d.name, email: d.email, high: d.high, low: d.low, tb: d.tb, newPin: d.pin || undefined }, state.adminKey); state.draft = null; state.editId = null; state.adminEdit = false; await refresh(); showTab('admin'); toast('Entry updated.'); return; }
     if (editing) ({ entry } = await api('PUT', `/api/entries/${state.editId}`, { token: myEntries[state.editId]?.token, name: d.name, email: d.email, high: d.high, low: d.low, tb: d.tb, newPin: d.pin || undefined }));
     else ({ entry } = await api('POST', '/api/entries', { name: d.name, email: d.email, pin: d.pin, high: d.high, low: d.low, tb: d.tb }));
     myEntries[entry.id] = { token: entry.token, name: entry.name }; saveMine();
@@ -322,6 +326,10 @@ async function renderAdmin() {
       <button class="btn" id="syncNow">Refresh scores from ESPN</button>
       <button class="btn" id="admOut">Sign out</button>
     </div>
+    <h3>Announcement</h3>
+    <p class="muted" style="margin:0 0 6px;font-size:13px">Shown to everyone at the top of the page. Leave blank to hide.</p>
+    <textarea id="annBox" rows="2" maxlength="500" style="width:100%;resize:vertical">${esc(S.settings.announcement || '')}</textarea>
+    <p style="margin:6px 0 0"><button class="btn" id="annSave">Save announcement</button></p>
     <h3>Scores</h3><p class="muted" style="margin:0 0 6px;font-size:13px">Scores sync automatically every few minutes during bowl week${S.lastSync ? ' (last: ' + new Date(S.lastSync).toLocaleString() + ')' : ''}. Saving a game here marks it <b>manual</b> so the sync won't overwrite it; untick Manual to hand it back. Edit a team name to replace a TBD CFP opponent.</p>`;
   games().forEach(g => {
     h += `<div class="adm-grid" data-g="${g.id}"><div><b style="font-size:13px">${esc(g.bowl)}</b> <span class="muted" style="font-size:12px">${esc(g.date_label)}</span>
@@ -331,9 +339,10 @@ async function renderAdmin() {
       <label class="chk"><input type="checkbox" data-f="manual" ${g.manual ? 'checked' : ''}> Manual</label>
       <button class="btn" data-save="${g.id}">Save</button></div>`;
   });
-  h += `<h3>Entries (${adminEntries.length})</h3>`;
+  const paidN = adminEntries.filter(e => e.paid).length;
+  h += `<h3>Entries (${adminEntries.length}) <span class="muted" style="font-weight:400;font-size:13px">· ${paidN} paid, ${adminEntries.length - paidN} unpaid</span></h3>`;
   if (!adminEntries.length) h += '<p class="muted">None yet.</p>';
-  else h += `<table><thead><tr><th>Entry</th><th>Email</th><th class="num">Net</th><th class="num">TB</th><th></th></tr></thead><tbody>` + adminEntries.map(e => `<tr><td>${esc(e.name)}</td><td class="muted">${esc(e.email)}</td><td class="num">${e.net}</td><td class="num">${esc(e.tb)}</td><td><button class="btn danger" data-rm="${e.id}">Remove</button></td></tr>`).join('') + '</tbody></table>';
+  else h += `<table><thead><tr><th>Paid</th><th>Entry</th><th>Email</th><th class="num">Net</th><th class="num">TB</th><th></th></tr></thead><tbody>` + adminEntries.map(e => `<tr><td><input type="checkbox" data-paid="${e.id}" ${e.paid ? 'checked' : ''} aria-label="Paid"></td><td>${esc(e.name)}</td><td class="muted">${esc(e.email)}</td><td class="num">${e.net}</td><td class="num">${esc(e.tb)}</td><td style="white-space:nowrap"><button class="btn" data-edit="${e.id}">Edit</button> <button class="btn" data-pin="${e.id}">Reset PIN</button> <button class="btn danger" data-rm="${e.id}">Remove</button></td></tr>`).join('') + '</tbody></table>';
   h += `<p style="margin-top:14px"><button class="btn" id="csvBtn">Copy all entries as CSV</button></p>`;
   body.innerHTML = h;
   $('dlInput').onchange = e => { const t = Date.parse(e.target.value); if (!isNaN(t)) adm('PUT', '/api/admin/settings', { deadline: new Date(t).toISOString() }); };
@@ -342,12 +351,22 @@ async function renderAdmin() {
   $('admOut').onclick = () => { state.adminKey = ''; try { sessionStorage.removeItem('hilo.admin'); } catch {} renderAdmin(); };
   body.querySelectorAll('[data-save]').forEach(b => b.onclick = () => saveGame(b.dataset.save));
   body.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (await confirmDialog('Remove this entry?')) adm('DELETE', `/api/entries/${b.dataset.rm}`, {}); });
+  body.querySelectorAll('[data-paid]').forEach(c => c.onchange = () => api('PUT', `/api/admin/entries/${c.dataset.paid}/paid`, { paid: c.checked }, state.adminKey).then(() => renderAdmin()).catch(e => toast(e.message, true)));
+  body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const e = adminEntries.find(x => x.id === +b.dataset.edit); if (!e) return; showTab('picks'); openDraft(e.id, { name: e.name, email: e.email, high: e.high, low: e.low, tb: e.tb }, true); });
+  body.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => resetPinDialog(+b.dataset.pin));
+  $('annSave').onclick = () => adm('PUT', '/api/admin/settings', { announcement: $('annBox').value });
   $('csvBtn').onclick = () => {
     const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const lines = [['Entry','Email','High','Low','Net','Tiebreaker','High picks','Low picks'].join(',')].concat(adminEntries.map(e => [e.name, e.email, e.hi, e.lo, e.net, e.tb, e.high.map(id => teamById(id)?.name || id).join('; '), e.low.map(id => teamById(id)?.name || id).join('; ')].map(q).join(',')));
     navigator.clipboard.writeText(lines.join('\n')).then(() => toast('CSV copied to clipboard.'), () => toast('Could not copy.', true));
   };
   body.addEventListener('focusout', () => { if (adminDirty) setTimeout(() => { if (!body.contains(document.activeElement)) renderAdmin(); }, 50); }, { once: true });
+}
+function resetPinDialog(id) {
+  const e = adminEntries.find(x => x.id === id); if (!e) return;
+  dialog(`<h3 style="margin-top:0">Reset PIN for ${esc(e.name)}</h3><p class="muted" style="font-size:13px">Give the entrant this temporary PIN; they can change it when they next edit their picks.</p><label class="f">New PIN (4–6 digits)</label><input type="text" id="rpPin" inputmode="numeric" maxlength="6" autocomplete="off"><p class="msg err" id="rpMsg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="rpGo">Reset</button></div>`);
+  $('rpGo').onclick = async () => { try { await api('POST', `/api/admin/entries/${id}/reset-pin`, { pin: $('rpPin').value }, state.adminKey); closeDialog(); toast(`PIN reset for ${e.name}.`); } catch (err) { $('rpMsg').textContent = err.message; } };
 }
 async function adm(method, url, bodyObj) { try { await api(method, url, bodyObj, state.adminKey); await refresh(); } catch (e) { toast(e.message, true); } }
 async function saveGame(gid) {

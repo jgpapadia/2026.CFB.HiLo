@@ -62,7 +62,8 @@ async function migrate() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value JSONB NOT NULL );
-    INSERT INTO settings (key, value) VALUES ('deadline', to_jsonb('${DEFAULT_DEADLINE}'::text)), ('locked', 'false'::jsonb) ON CONFLICT DO NOTHING;
+    INSERT INTO settings (key, value) VALUES ('deadline', to_jsonb('${DEFAULT_DEADLINE}'::text)), ('locked', 'false'::jsonb), ('announcement', to_jsonb(''::text)) ON CONFLICT DO NOTHING;
+    ALTER TABLE entries ADD COLUMN IF NOT EXISTS paid BOOLEAN NOT NULL DEFAULT FALSE;
   `);
   // Seed any game not yet present (first boot seeds all; later boots add new games) and keep the schedule order.
   let added = 0;
@@ -87,7 +88,7 @@ const isAdmin = req => ADMIN_PASSWORD && safeEq(req.get('x-admin-key'), ADMIN_PA
 
 async function getSettings() {
   const { rows } = await pool.query('SELECT key, value FROM settings');
-  const s = { deadline: DEFAULT_DEADLINE, locked: false };
+  const s = { deadline: DEFAULT_DEADLINE, locked: false, announcement: '' };
   rows.forEach(r => { s[r.key] = r.value; });
   return s;
 }
@@ -185,7 +186,7 @@ const admin = (req, res, next) => isAdmin(req) ? next() : res.status(403).json({
 app.post('/api/admin/login', admin, (req, res) => res.json({ ok: true }));
 app.get('/api/admin/entries', admin, wrap(async (req, res) => {
   const games = await getGames();
-  const { rows } = await pool.query('SELECT id,name,email,tb,high,low,created_at,updated_at FROM entries ORDER BY id');
+  const { rows } = await pool.query('SELECT id,name,email,tb,high,low,paid,created_at,updated_at FROM entries ORDER BY id');
   res.json({ entries: rows.map(e => ({ ...e, ...scoreEntry(e, games) })) });
 }));
 app.put('/api/admin/games/:id', admin, wrap(async (req, res) => {
@@ -197,10 +198,23 @@ app.put('/api/admin/games/:id', admin, wrap(async (req, res) => {
   res.json({ game: rows[0] });
 }));
 app.put('/api/admin/settings', admin, wrap(async (req, res) => {
-  const { deadline, locked } = req.body || {};
+  const { deadline, locked, announcement } = req.body || {};
+  if (announcement !== undefined) await pool.query(`INSERT INTO settings VALUES ('announcement',to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [String(announcement).slice(0, 500)]);
   if (deadline !== undefined) { if (isNaN(Date.parse(deadline))) return res.status(400).json({ error: 'Bad deadline.' }); await pool.query(`INSERT INTO settings VALUES ('deadline',to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [new Date(deadline).toISOString()]); }
   if (locked !== undefined) await pool.query(`INSERT INTO settings VALUES ('locked',$1::jsonb) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(!!locked)]);
   res.json({ settings: await getSettings() });
+}));
+app.put('/api/admin/entries/:id/paid', admin, wrap(async (req, res) => {
+  const { rows } = await pool.query('UPDATE entries SET paid=$1 WHERE id=$2 RETURNING id, paid', [!!(req.body || {}).paid, Number(req.params.id)]);
+  if (!rows.length) return res.status(404).json({ error: 'Entry not found.' });
+  res.json(rows[0]);
+}));
+app.post('/api/admin/entries/:id/reset-pin', admin, wrap(async (req, res) => {
+  const { pin } = req.body || {};
+  if (!validPin(pin)) return res.status(400).json({ error: 'PIN must be 4–6 digits.' });
+  const { rows } = await pool.query('UPDATE entries SET pin_hash=$1, token=$2, updated_at=now() WHERE id=$3 RETURNING id', [hashPin(pin), newToken(), Number(req.params.id)]);
+  if (!rows.length) return res.status(404).json({ error: 'Entry not found.' });
+  res.json({ ok: true });
 }));
 app.post('/api/admin/sync', admin, wrap(async (req, res) => { const r = await syncScores(true); res.json(r); }));
 

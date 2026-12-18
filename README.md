@@ -15,7 +15,7 @@ On first boot the server creates the tables and seeds the 26-game schedule. Noth
 ## Day to day
 
 - **Entrants**: open the link → *My Picks* → *+ New entry* → name, email, 4–6 digit PIN, tiebreaker, picks → *Submit*. To change picks later: *Edit an entry with your PIN*. Multiple entries per person are fine.
-- **Commissioner**: *Commissioner* tab → password. From there: change or lock the deadline, enter/override scores, rename the TBD CFP opponents once the first round is played, remove entries, copy all entries as CSV, or force a score refresh.
+- **Commissioner**: *Commissioner* tab → password. From there: change or lock the deadline, enter/override scores, rename the TBD CFP opponents once the first round is played, edit any entry, reset a forgotten PIN, mark entries paid/unpaid, post an announcement banner, remove entries, copy all entries as CSV, or force a score refresh.
 - **Scores**: the server checks ESPN every `POLL_MINUTES` during Dec 24 – Jan 2 and fills in live and final scores. A game you save by hand is marked *Manual* and left alone by the sync; untick *Manual* to hand it back.
 - **Picks privacy**: the API never returns anyone's picks until the pool is locked (deadline passed or commissioner lock), so nobody can peek by refreshing.
 
