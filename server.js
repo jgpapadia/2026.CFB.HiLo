@@ -62,7 +62,7 @@ async function migrate() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value JSONB NOT NULL );
-    INSERT INTO settings (key, value) VALUES ('deadline', to_jsonb('${DEFAULT_DEADLINE}'::text)), ('locked', 'false'::jsonb), ('announcement', to_jsonb(''::text)) ON CONFLICT DO NOTHING;
+    INSERT INTO settings (key, value) VALUES ('deadline', to_jsonb('${DEFAULT_DEADLINE}'::text)), ('locked', 'false'::jsonb), ('announcement', to_jsonb(''::text)), ('title', to_jsonb('College Football Hi-Lo Bowl Pool'::text)) ON CONFLICT DO NOTHING;
     ALTER TABLE entries ADD COLUMN IF NOT EXISTS paid BOOLEAN NOT NULL DEFAULT FALSE;
   `);
   // Seed any game not yet present (first boot seeds all; later boots add new games) and keep the schedule order.
@@ -88,7 +88,7 @@ const isAdmin = req => ADMIN_PASSWORD && safeEq(req.get('x-admin-key'), ADMIN_PA
 
 async function getSettings() {
   const { rows } = await pool.query('SELECT key, value FROM settings');
-  const s = { deadline: DEFAULT_DEADLINE, locked: false, announcement: '' };
+  const s = { deadline: DEFAULT_DEADLINE, locked: false, announcement: '', title: 'College Football Hi-Lo Bowl Pool' };
   rows.forEach(r => { s[r.key] = r.value; });
   return s;
 }
@@ -198,7 +198,8 @@ app.put('/api/admin/games/:id', admin, wrap(async (req, res) => {
   res.json({ game: rows[0] });
 }));
 app.put('/api/admin/settings', admin, wrap(async (req, res) => {
-  const { deadline, locked, announcement } = req.body || {};
+  const { deadline, locked, announcement, title } = req.body || {};
+  if (title !== undefined && String(title).trim()) await pool.query(`INSERT INTO settings VALUES ('title',to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [String(title).trim().slice(0, 80)]);
   if (announcement !== undefined) await pool.query(`INSERT INTO settings VALUES ('announcement',to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [String(announcement).slice(0, 500)]);
   if (deadline !== undefined) { if (isNaN(Date.parse(deadline))) return res.status(400).json({ error: 'Bad deadline.' }); await pool.query(`INSERT INTO settings VALUES ('deadline',to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [new Date(deadline).toISOString()]); }
   if (locked !== undefined) await pool.query(`INSERT INTO settings VALUES ('locked',$1::jsonb) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [JSON.stringify(!!locked)]);

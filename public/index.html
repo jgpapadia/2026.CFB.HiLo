@@ -65,7 +65,7 @@ h3{font-size:15px;margin:20px 0 8px}
 </head>
 <body>
 <header><div class="wrap">
-  <h1>College Football Hi-Lo Bowl Pool</h1>
+  <h1 id="poolTitle">College Football Hi-Lo Bowl Pool</h1>
   <p class="sub">Bowl games Dec 24 – Jan 2 · Pick 12 high, 12 low · High − Low wins · Tiebreaker: Rose Bowl total points</p>
   <nav id="nav">
     <button data-tab="picks" class="on">My Picks</button>
@@ -147,6 +147,7 @@ function renderAll() {
   ({ picks: renderPicks, board: renderBoard, games: renderGames, teams: renderTeams, admin: renderAdmin })[state.tab]?.();
 }
 function renderBanner() {
+  const t = S.settings.title || 'College Football Hi-Lo Bowl Pool'; if ($('poolTitle').textContent !== t) { $('poolTitle').textContent = t; document.title = t; }
   const a = $('announce'); const txt = (S.settings.announcement || '').trim(); a.hidden = !txt; a.textContent = txt;
   const b = $('banner'); b.hidden = false;
   if (locked()) { b.textContent = S.settings.locked ? 'Picks are locked by the commissioner. Good luck!' : 'Picks are locked — bowl season is underway. Good luck!'; return; }
@@ -326,6 +327,8 @@ async function renderAdmin() {
       <button class="btn" id="syncNow">Refresh scores from ESPN</button>
       <button class="btn" id="admOut">Sign out</button>
     </div>
+    <h3>Pool name</h3>
+    <div style="display:flex;gap:8px;max-width:520px"><input type="text" id="titleBox" maxlength="80" value="${esc(S.settings.title || '')}"><button class="btn" id="titleSave">Save</button></div>
     <h3>Announcement</h3>
     <p class="muted" style="margin:0 0 6px;font-size:13px">Shown to everyone at the top of the page. Leave blank to hide.</p>
     <textarea id="annBox" rows="2" maxlength="500" style="width:100%;resize:vertical">${esc(S.settings.announcement || '')}</textarea>
@@ -355,6 +358,7 @@ async function renderAdmin() {
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const e = adminEntries.find(x => x.id === +b.dataset.edit); if (!e) return; showTab('picks'); openDraft(e.id, { name: e.name, email: e.email, high: e.high, low: e.low, tb: e.tb }, true); });
   body.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => resetPinDialog(+b.dataset.pin));
   $('annSave').onclick = () => adm('PUT', '/api/admin/settings', { announcement: $('annBox').value });
+  $('titleSave').onclick = () => adm('PUT', '/api/admin/settings', { title: $('titleBox').value });
   $('csvBtn').onclick = () => {
     const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const lines = [['Entry','Email','High','Low','Net','Tiebreaker','High picks','Low picks'].join(',')].concat(adminEntries.map(e => [e.name, e.email, e.hi, e.lo, e.net, e.tb, e.high.map(id => teamById(id)?.name || id).join('; '), e.low.map(id => teamById(id)?.name || id).join('; ')].map(q).join(',')));
