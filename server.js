@@ -104,11 +104,11 @@ function validatePicks(high, low, games) {
   return null;
 }
 function scoreEntry(e, games) {
-  const pts = {};
-  games.forEach(g => { pts[g.a_id] = g.a_score; pts[g.b_id] = g.b_score; });
-  const sum = ids => ids.reduce((t, id) => t + (pts[id] == null ? 0 : Number(pts[id])), 0);
-  const hi = sum(e.high), lo = sum(e.low);
-  return { hi, lo, net: hi - lo };
+  const pts = {}, fin = {};
+  games.forEach(g => { pts[g.a_id] = g.a_score; pts[g.b_id] = g.b_score; fin[g.a_id] = fin[g.b_id] = !!g.final; });
+  const tally = ids => { let sum = 0, played = 0, left = 0; ids.forEach(id => { if (pts[id] != null) { sum += Number(pts[id]); played++; } if (!fin[id]) left++; }); return { sum, played, left, avg: played ? Math.round(sum / played * 10) / 10 : null }; };
+  const h = tally(e.high || []), l = tally(e.low || []);
+  return { hi: h.sum, lo: l.sum, net: h.sum - l.sum, hiLeft: h.left, loLeft: l.left, hiAvg: h.avg, loAvg: l.avg };
 }
 const cleanName = s => String(s || '').trim().slice(0, 40);
 const cleanEmail = s => String(s || '').trim().slice(0, 120);

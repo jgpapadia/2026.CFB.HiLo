@@ -267,18 +267,18 @@ function renderBoard() {
   rows.sort((x, y) => y.net - x.net || (x.tbDiff ?? 0) - (y.tbDiff ?? 0) || x.name.localeCompare(y.name));
   const finals = games().filter(g => g.final).length;
   let h = `<div class="status"><span class="pill ok">${rows.length} entries</span><span class="muted">${finals} of ${games().length} games final${tbA != null ? ` · Rose Bowl total: ${tbA}` : ''}</span>${locked() ? '' : '<span class="muted">Picks are hidden until the pool locks.</span>'}</div>
-    <table><thead><tr><th>#</th><th>Entry</th><th class="num">High</th><th class="num">Low</th><th class="num">Net</th><th class="num">TB</th>${tbA != null ? '<th class="num">TB diff</th>' : ''}</tr></thead><tbody>`;
+    <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Entry</th><th class="num">Net</th><th class="num hi">High</th><th class="num" title="High picks whose game is not final">Left</th><th class="num" title="Average points per high pick that has played">Avg</th><th class="num lo">Low</th><th class="num" title="Low picks whose game is not final">Left</th><th class="num" title="Average points per low pick that has played">Avg</th><th class="num">TB</th>${tbA != null ? '<th class="num">TB diff</th>' : ''}</tr></thead><tbody>`;
   let rank = 0, prev = null;
   rows.forEach((r, i) => {
     if (r.net !== prev) { rank = i + 1; prev = r.net; }
     const canOpen = locked() && r.high;
-    h += `<tr class="lb-row ${rank === 1 ? 'rank1' : ''}" data-id="${r.id}" ${canOpen ? '' : 'style="cursor:default"'}><td>${rank}</td><td>${esc(r.name)}${myEntries[r.id] ? ' <span class="muted">(you)</span>' : ''}</td><td class="num hi">${r.hi}</td><td class="num lo">${r.lo}</td><td class="num"><b>${r.net}</b></td><td class="num">${esc(r.tb)}</td>${tbA != null ? `<td class="num">${r.tbDiff}</td>` : ''}</tr>`;
+    h += `<tr class="lb-row ${rank === 1 ? 'rank1' : ''}" data-id="${r.id}" ${canOpen ? '' : 'style="cursor:default"'}><td>${rank}</td><td>${esc(r.name)}${myEntries[r.id] ? ' <span class="muted">(you)</span>' : ''}</td><td class="num"><b>${r.net}</b></td><td class="num hi">${r.hi}</td><td class="num muted">${r.hiLeft}</td><td class="num muted">${r.hiAvg ?? '—'}</td><td class="num lo">${r.lo}</td><td class="num muted">${r.loLeft}</td><td class="num muted">${r.loAvg ?? '—'}</td><td class="num">${esc(r.tb)}</td>${tbA != null ? `<td class="num">${r.tbDiff}</td>` : ''}</tr>`;
     if (canOpen && state.open[r.id]) {
       const li = ids => ids.map(id => { const t = teamById(id); if (!t) return ''; const p = teamPts(t); return `<li>${esc(t.name)} <span class="pick-pts">${p.status === 'pending' ? '—' : p.pts + (p.status === 'live' ? ' (live)' : '')}</span></li>`; }).join('');
-      h += `<tr class="detail"><td colspan="${tbA != null ? 7 : 6}"><div class="cols"><div><b class="hi">High picks</b><ul>${li(r.high)}</ul></div><div><b class="lo">Low picks</b><ul>${li(r.low)}</ul></div></div></td></tr>`;
+      h += `<tr class="detail"><td colspan="${tbA != null ? 11 : 10}"><div class="cols"><div><b class="hi">High picks</b><ul>${li(r.high)}</ul></div><div><b class="lo">Low picks</b><ul>${li(r.low)}</ul></div></div></td></tr>`;
     }
   });
-  body.innerHTML = h + '</tbody></table>';
+  body.innerHTML = h + '</tbody></table></div><p class="muted" style="font-size:12px;margin:10px 0 0">Left = picks whose game isn\'t final yet. Avg = points per pick among games that have started.</p>';
   body.querySelectorAll('.lb-row').forEach(tr => tr.onclick = () => { const r = rows.find(x => x.id === +tr.dataset.id); if (!r || !(locked() && r.high)) return; state.open[r.id] = !state.open[r.id]; renderBoard(); });
 }
 
