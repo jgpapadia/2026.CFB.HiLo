@@ -154,7 +154,7 @@ app.get('/api/state', wrap(async (req, res) => {
   const tbActual = tbGame && tbGame.final ? (tbGame.a_score || 0) + (tbGame.b_score || 0) : null;
   const entries = rows.map(e => ({ ...pub(e, locked), ...scoreEntry(e, games), tbDiff: locked && tbActual != null ? Math.abs(e.tb - tbActual) : null }));
   res.set('Cache-Control', 'no-store');
-  res.json({ now: new Date().toISOString(), settings, locked, tbActual, games: games.map(g => ({ ...g, espn_id: undefined })), entries, lastSync: lastSync });
+  res.json({ now: new Date().toISOString(), settings, locked, tbActual, games: games.map(g => ({ ...g, espn_id: undefined })), entries, lastSync: lastSync, lastSyncResult });
 }));
 
 app.post('/api/entries', wrap(async (req, res) => {
@@ -237,7 +237,7 @@ app.post('/api/admin/entries/:id/reset-pin', admin, wrap(async (req, res) => {
 app.post('/api/admin/sync', admin, wrap(async (req, res) => { const r = await syncScores(true); res.json(r); }));
 
 // ---------- ESPN score sync ----------
-let lastSync = null;
+let lastSync = null, lastSyncResult = null;
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\b(bowl|game|presented|by|the|cfp|quarterfinal|college football playoff)\b/g, '').replace(/\s+/g, ' ').trim();
 const bowlKey = bowl => norm(bowl.replace(/\(.*?\)/g, ''));
 async function syncScores(force) {
@@ -286,7 +286,8 @@ async function syncScores(force) {
     }
   }
   lastSync = new Date().toISOString();
-  return { updated, matched, notes, at: lastSync };
+  lastSyncResult = { updated, matched, notes, at: lastSync };
+  return lastSyncResult;
 }
 
 // ---------- Boot ----------
@@ -294,7 +295,7 @@ migrate().then(() => {
   app.listen(PORT, () => console.log('Hi-Lo pool listening on', PORT));
   if (process.env.AUTO_SCORES !== 'false') {
     const mins = Math.max(2, Number(process.env.POLL_MINUTES) || 10);
-    const tick = () => syncScores(false).then(r => r.updated && console.log('Score sync:', r)).catch(e => console.error('Score sync failed:', e.message));
+    const tick = () => syncScores(false).then(r => console.log('Score sync:', JSON.stringify(r))).catch(e => { lastSyncResult = { error: e.message, at: new Date().toISOString() }; console.error('Score sync failed:', e.message); });
     setTimeout(tick, 15000);
     setInterval(tick, mins * 60 * 1000);
   }
