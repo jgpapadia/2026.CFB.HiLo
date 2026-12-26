@@ -242,48 +242,51 @@ const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').repla
 const bowlKey = bowl => norm(bowl.replace(/\(.*?\)/g, ''));
 async function syncScores(force) {
   const games = await getGames();
-  const dates = [...new Set(games.filter(g => !g.final && g.espn_date).map(g => g.espn_date))].sort();
-  if (!dates.length) return { updated: 0, note: 'All games final.' };
   const today = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10).replace(/-/g, ''); // approx ET date
-  const span = `${dates[0]}-${dates[dates.length - 1]}`;
-  if (!force && (today < dates[0] || today > dates[dates.length - 1])) return { updated: 0, note: 'Outside bowl window.' };
-  const url = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${span}&groups=80&limit=200`;
-  const r = await fetch(url, { headers: { 'User-Agent': 'hilo-bowl-pool/1.0' } });
-  if (!r.ok) throw new Error('ESPN responded ' + r.status);
-  const data = await r.json();
-  const events = data.events || [];
-  let updated = 0; const notes = [];
-  for (const g of games) {
-    if (g.final || g.manual) continue;
-    let ev = g.espn_id ? events.find(e => String(e.id) === String(g.espn_id)) : null;
-    if (!ev) {
-      const key = bowlKey(g.bowl);
-      ev = events.find(e => { const c = e.competitions && e.competitions[0]; const head = c && c.notes && c.notes[0] && c.notes[0].headline; return head && bowlKey(head).includes(key) || norm(e.name).includes(key); });
-    }
-    if (!ev) {
-      const an = norm(g.a_name), bn = norm(g.b_name);
-      ev = events.find(e => { const c = e.competitions && e.competitions[0]; if (!c) return false; const names = c.competitors.map(x => norm(x.team.displayName) + '|' + norm(x.team.shortDisplayName) + '|' + norm(x.team.location)); return names.some(n => n.includes(an)) && names.some(n => n.includes(bn)); });
-    }
-    if (!ev) { notes.push(`No match: ${g.bowl}`); continue; }
-    const c = ev.competitions[0];
-    const find = name => { const n = norm(name); return c.competitors.find(x => [x.team.displayName, x.team.shortDisplayName, x.team.location].some(v => norm(v).includes(n) || n.includes(norm(v)))); };
-    let ca = find(g.a_name), cb = find(g.b_name);
-    if (!ca && !cb) { ca = c.competitors[0]; cb = c.competitors[1]; } // TBD slot names: take ESPN's order and set names
-    else if (!ca) ca = c.competitors.find(x => x !== cb); else if (!cb) cb = c.competitors.find(x => x !== ca);
-    if (!ca || !cb) { notes.push(`Teams unresolved: ${g.bowl}`); continue; }
-    const st = ev.status && ev.status.type || {};
-    const started = st.state === 'in' || st.state === 'post';
-    const aScore = started ? Number(ca.score) : null, bScore = started ? Number(cb.score) : null;
-    const final = st.state === 'post' && (st.completed !== false);
-    const aName = g.a_name.includes('/') ? ca.team.displayName : g.a_name, bName = g.b_name.includes('/') ? cb.team.displayName : g.b_name;
-    const changed = aScore !== g.a_score || bScore !== g.b_score || final !== g.final || aName !== g.a_name || bName !== g.b_name || String(ev.id) !== String(g.espn_id);
-    if (changed) {
-      await pool.query('UPDATE games SET a_name=$1,b_name=$2,a_score=$3,b_score=$4,final=$5,espn_id=$6,updated_at=now() WHERE id=$7', [aName, bName, aScore, bScore, final, String(ev.id), g.id]);
-      updated++;
+  const pending = games.filter(g => !g.final && !g.manual && g.espn_date);
+  const dates = [...new Set(pending.map(g => g.espn_date))].filter(d => force || d <= today).sort();
+  if (!dates.length) return { updated: 0, matched: 0, notes: [], note: pending.length ? 'No games to check yet.' : 'All games final.' };
+  let updated = 0, matched = 0; const notes = [];
+  for (const date of dates) {
+    const url = `https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=${date}&groups=80&limit=200`;
+    let events;
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'hilo-bowl-pool/1.0' } });
+      if (!r.ok) throw new Error('ESPN responded ' + r.status);
+      events = (await r.json()).events || [];
+    } catch (e) { notes.push(`${date}: ${e.message}`); continue; }
+    for (const g of pending.filter(x => x.espn_date === date)) {
+      let ev = g.espn_id ? events.find(e => String(e.id) === String(g.espn_id)) : null;
+      if (!ev) {
+        const key = bowlKey(g.bowl);
+        ev = events.find(e => { const c = e.competitions && e.competitions[0]; const head = c && c.notes && c.notes[0] && c.notes[0].headline; return (head && bowlKey(head).includes(key)) || norm(e.name).includes(key); });
+      }
+      if (!ev) {
+        const an = norm(g.a_name), bn = norm(g.b_name);
+        ev = events.find(e => { const c = e.competitions && e.competitions[0]; if (!c) return false; const names = c.competitors.map(x => norm(x.team.displayName) + '|' + norm(x.team.shortDisplayName) + '|' + norm(x.team.location)); return names.some(n => n.includes(an)) && names.some(n => n.includes(bn)); });
+      }
+      if (!ev) { notes.push(`No match: ${g.bowl}`); continue; }
+      matched++;
+      const c = ev.competitions[0];
+      const find = name => { const n = norm(name); return c.competitors.find(x => [x.team.displayName, x.team.shortDisplayName, x.team.location].some(v => norm(v).includes(n) || n.includes(norm(v)))); };
+      let ca = find(g.a_name), cb = find(g.b_name);
+      if (!ca && !cb) { ca = c.competitors[0]; cb = c.competitors[1]; }
+      else if (!ca) ca = c.competitors.find(x => x !== cb); else if (!cb) cb = c.competitors.find(x => x !== ca);
+      if (!ca || !cb) { notes.push(`Teams unresolved: ${g.bowl}`); continue; }
+      const st = (ev.status && ev.status.type) || {};
+      const started = st.state === 'in' || st.state === 'post';
+      const aScore = started ? Number(ca.score) : null, bScore = started ? Number(cb.score) : null;
+      const final = st.state === 'post' && st.completed !== false;
+      const aName = g.a_name.includes('/') ? ca.team.displayName : g.a_name, bName = g.b_name.includes('/') ? cb.team.displayName : g.b_name;
+      const changed = aScore !== g.a_score || bScore !== g.b_score || final !== g.final || aName !== g.a_name || bName !== g.b_name || String(ev.id) !== String(g.espn_id);
+      if (changed) {
+        await pool.query('UPDATE games SET a_name=$1,b_name=$2,a_score=$3,b_score=$4,final=$5,espn_id=$6,updated_at=now() WHERE id=$7', [aName, bName, aScore, bScore, final, String(ev.id), g.id]);
+        updated++;
+      }
     }
   }
   lastSync = new Date().toISOString();
-  return { updated, matched: games.length - notes.length, notes, at: lastSync };
+  return { updated, matched, notes, at: lastSync };
 }
 
 // ---------- Boot ----------
